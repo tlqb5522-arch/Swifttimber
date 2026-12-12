@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "swifttimber",
+	"version": "${version}",
+	"name": "Swift Timber",
+	"description": "Chop one log of a natural tree with an axe and the whole tree comes down at once; leaves that lose their tree drop right away. Chặt một khúc gỗ bằng rìu là cả cây đổ, lá rụng ngay.",
+	"authors": ["AloneFriend"],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.tranquoc.swifttimber.SwiftTimber"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": ">=0.167.0"
+	}
+}

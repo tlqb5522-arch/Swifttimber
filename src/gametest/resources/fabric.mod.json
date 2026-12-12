@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "swifttimber-test",
+  "version": "1.0.0",
+  "name": "Swift Timber GameTests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.tranquoc.swifttimber.test.SwiftTimberGameTest"
+    ]
+  },
+  "depends": {
+    "swifttimber": "*"
+  }
+}
