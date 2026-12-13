@@ -10,6 +10,10 @@
 	"entrypoints": {
 		"main": ["com.tranquoc.swifttimber.SwiftTimber"]
 	},
+	"contact": {
+		"sources": "https://github.com/tlqb5522-arch/SwiftTimber",
+		"issues": "https://github.com/tlqb5522-arch/SwiftTimber/issues"
+	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",
