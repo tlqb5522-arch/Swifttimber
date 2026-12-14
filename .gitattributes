@@ -1,0 +1,5 @@
+# File riêng từng phiên bản Minecraft: khi merge master vào port-26.4 GIỮ bản của nhánh hiện tại.
+# Cần chạy một lần trên mỗi máy: git config merge.ours.driver true
+# Về sau nếu code Java cần khác nhau giữa hai bản thì gom vào package mc/ (như Soulfellow); package này cũng được giữ riêng.
+mc.properties merge=ours
+src/main/java/com/tranquoc/swifttimber/mc/** merge=ours
