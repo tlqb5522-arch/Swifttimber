@@ -2,6 +2,12 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
+// Phiên bản Minecraft của nhánh nằm riêng trong mc.properties (master 26.3, port-26.4 26.4). .gitattributes giữ file
+// này của từng nhánh khi merge, nên gradle.properties (phiên bản mod...) dùng chung, merge không còn xung đột.
+def mcProps = new Properties()
+file("mc.properties").withInputStream { mcProps.load(it) }
+mcProps.each { key, value -> project.ext.set(key as String, value as String) }
+
 repositories {
 }
 
@@ -36,9 +42,13 @@ dependencies {
 
 processResources {
 	def version = project.version
+	def minecraftVersion = project.minecraft_version
+	def fabricApiMin = project.fabric_api_min
 	inputs.property "version", version
+	inputs.property "minecraft_version", minecraftVersion
+	inputs.property "fabric_api_min", fabricApiMin
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "minecraft_version": minecraftVersion, "fabric_api_min": fabricApiMin
 	}
 }
 
