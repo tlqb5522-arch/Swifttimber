@@ -6,6 +6,7 @@
 	"description": "Chop one log of a natural tree with an axe and the whole tree comes down at once; leaves that lose their tree drop right away. Chặt một khúc gỗ bằng rìu là cả cây đổ, lá rụng ngay.",
 	"authors": ["AloneFriend"],
 	"license": "MIT",
+	"icon": "assets/swifttimber/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": ["com.tranquoc.swifttimber.SwiftTimber"]
