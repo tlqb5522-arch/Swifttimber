@@ -17,6 +17,7 @@ public class SwiftTimber implements ModInitializer {
 	public void onInitialize() {
 		SwiftTimberConfig.load();
 		TreeFall.register();
+		LOGGER.info("Swift Timber ready (debug={})", SwiftTimberConfig.get().debug);
 		// Khúc đầu tiên người chơi tự chặt xong (game đã xử lý: đồ rơi, mòn rìu...) thì hạ phần còn lại của cây.
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {

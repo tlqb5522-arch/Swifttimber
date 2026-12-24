@@ -42,6 +42,8 @@ public class SwiftTimberConfig {
 	public int maxAnimatedBlocks = 400;
 	// Chế độ Sáng tạo cũng đổ cả cây.
 	public boolean inCreative = false;
+	// Ghi vào latest.log lý do mỗi lần chặt gỗ mà cây không đổ (để dò lỗi).
+	public boolean debug = false;
 
 	public static SwiftTimberConfig get() {
 		return instance;

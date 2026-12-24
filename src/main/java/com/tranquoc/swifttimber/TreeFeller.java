@@ -42,11 +42,21 @@ public final class TreeFeller {
 
 	public static void onBlockBroken(ServerLevel level, ServerPlayer player, BlockPos origin, BlockState state) {
 		SwiftTimberConfig config = SwiftTimberConfig.get();
+		if (config.debug && !busy) {
+			SwiftTimber.LOGGER.info("[debug] break {} spectator={} creative={} isLog={}",
+					BuiltInRegistries.BLOCK.getKey(state.getBlock()), player.isSpectator(), player.isCreative(), isLog(state));
+		}
 		if (busy || player.isSpectator() || (player.isCreative() && !config.inCreative) || !isLog(state)) {
 			return;
 		}
 		boolean fell = !(config.sneakToChopOne && player.isShiftKeyDown()) && canFell(player.getMainHandItem());
 		List<BlockPos> tree = fell ? findTree(level, origin, state, config.maxLogs - 1, config.minLeaves) : List.of();
+		if (config.debug) {
+			SwiftTimber.LOGGER.info("[debug] {} at {}: sneak={} held={} canFell={} logs={} leaves={}",
+					BuiltInRegistries.BLOCK.getKey(state.getBlock()), origin.toShortString(), player.isShiftKeyDown(),
+					BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()), canFell(player.getMainHandItem()),
+					tree.size(), countLeaves(level, origin, state));
+		}
 		if (tree.isEmpty()) {
 			// Chỉ chặt một khúc: nếu đó là khúc cuối giữ lá thì lá rụng ngay.
 			if (config.fastLeafDecay) {
@@ -98,6 +108,17 @@ public final class TreeFeller {
 		if (config.gatherDrops) {
 			gather(level, player.position(), area.inflate(1.0));
 		}
+	}
+
+	// Chỉ để ghi log khi dò lỗi: số Lá tự nhiên quanh thân (bỏ qua minLeaves).
+	static int countLeaves(ServerLevel level, BlockPos origin, BlockState state) {
+		int n = 0;
+		for (BlockPos p : BlockPos.betweenClosed(origin.offset(-3, 0, -3), origin.offset(3, 12, 3))) {
+			if (isNaturalLeaves(level.getBlockState(p))) {
+				n++;
+			}
+		}
+		return n;
 	}
 
 	// Cầm thứ này thì đổ cả cây: rìu, tay không (bareHands), hoặc gì cũng được nếu tắt requireAxe.
