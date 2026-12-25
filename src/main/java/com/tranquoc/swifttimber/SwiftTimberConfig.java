@@ -38,12 +38,15 @@ public class SwiftTimberConfig {
 	public int animationTicks = 30;
 	// Lá cũng ngã theo cây; tắt thì lá tan thành hạt ngay.
 	public boolean animateLeaves = true;
-	// Cây nhiều khối hơn mức này thì chỉ thân và cành ngã (lá tan); thân cành vẫn vượt thì đổ tức thì.
-	public int maxAnimatedBlocks = 400;
+	// Số khối tối đa cùng ngã trong hoạt ảnh. Cây to hơn thì vẽ bớt lá (lá còn lại to lên cho tán vẫn dày);
+	// riêng thân cành đã vượt mức này thì cây đổ tức thì, không có hoạt ảnh.
+	public int maxAnimatedBlocks = 180;
+	// Số khối đầu có hạt và tiếng vỡ lúc cây gãy; các khối sau vỡ lặng để không tụt khung hình.
+	public int breakEffects = 6;
 	// Chế độ Sáng tạo cũng đổ cả cây.
 	public boolean inCreative = false;
-	// Ghi vào latest.log lý do mỗi lần chặt gỗ mà cây không đổ (để dò lỗi).
-	public boolean debug = false;
+	// Phiên bản file cấu hình (mod tự ghi, đừng sửa).
+	public int configVersion = 0;
 
 	public static SwiftTimberConfig get() {
 		return instance;
@@ -56,11 +59,15 @@ public class SwiftTimberConfig {
 				SwiftTimberConfig read = GSON.fromJson(reader, SwiftTimberConfig.class);
 				if (read != null) {
 					instance = read;
+					if (read.configVersion < 2 && read.maxAnimatedBlocks == 400) {
+						read.maxAnimatedBlocks = 180; // mức mặc định cũ, nặng máy
+					}
 				}
 			} catch (IOException | RuntimeException e) {
 				SwiftTimber.LOGGER.warn("Could not read {}, using defaults", file, e);
 			}
 		}
+		instance.configVersion = 2;
 		try (Writer writer = Files.newBufferedWriter(file)) {
 			GSON.toJson(instance, writer); // ghi lại để có đủ mục mới
 		} catch (IOException e) {

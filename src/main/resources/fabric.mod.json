@@ -11,6 +11,7 @@
 	"entrypoints": {
 		"main": ["com.tranquoc.swifttimber.SwiftTimber"]
 	},
+	"mixins": ["swifttimber.mixins.json"],
 	"contact": {
 		"sources": "https://github.com/tlqb5522-arch/SwiftTimber",
 		"issues": "https://github.com/tlqb5522-arch/SwiftTimber/issues"

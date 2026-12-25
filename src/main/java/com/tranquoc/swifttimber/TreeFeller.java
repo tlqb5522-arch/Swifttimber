@@ -42,21 +42,11 @@ public final class TreeFeller {
 
 	public static void onBlockBroken(ServerLevel level, ServerPlayer player, BlockPos origin, BlockState state) {
 		SwiftTimberConfig config = SwiftTimberConfig.get();
-		if (config.debug && !busy) {
-			SwiftTimber.LOGGER.info("[debug] break {} spectator={} creative={} isLog={}",
-					BuiltInRegistries.BLOCK.getKey(state.getBlock()), player.isSpectator(), player.isCreative(), isLog(state));
-		}
 		if (busy || player.isSpectator() || (player.isCreative() && !config.inCreative) || !isLog(state)) {
 			return;
 		}
 		boolean fell = !(config.sneakToChopOne && player.isShiftKeyDown()) && canFell(player.getMainHandItem());
 		List<BlockPos> tree = fell ? findTree(level, origin, state, config.maxLogs - 1, config.minLeaves) : List.of();
-		if (config.debug) {
-			SwiftTimber.LOGGER.info("[debug] {} at {}: sneak={} held={} canFell={} logs={} leaves={}",
-					BuiltInRegistries.BLOCK.getKey(state.getBlock()), origin.toShortString(), player.isShiftKeyDown(),
-					BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()), canFell(player.getMainHandItem()),
-					tree.size(), countLeaves(level, origin, state));
-		}
 		if (tree.isEmpty()) {
 			// Chỉ chặt một khúc: nếu đó là khúc cuối giữ lá thì lá rụng ngay.
 			if (config.fastLeafDecay) {
@@ -76,49 +66,37 @@ public final class TreeFeller {
 		felled.add(origin);
 		Map<BlockPos, BlockState> removed = new LinkedHashMap<>(); // cho hoạt ảnh: khối trước khi vỡ
 		busy = true;
-		AABB area = new AABB(origin);
+		AABB[] area = {new AABB(origin)};
 		try {
-			for (BlockPos pos : tree) {
-				ItemStack held = player.getMainHandItem();
-				if (held.isDamageableItem() && held.getMaxDamage() - held.getDamageValue() <= config.keepDurability) {
-					break; // không làm gãy rìu
+			FellBatch.run(level, Vec3.atCenterOf(origin), () -> {
+				for (BlockPos pos : tree) {
+					ItemStack held = player.getMainHandItem();
+					if (held.isDamageableItem() && held.getMaxDamage() - held.getDamageValue() <= config.keepDurability) {
+						break; // không làm gãy rìu
+					}
+					if (!canFell(held)) {
+						break; // rìu vừa gãy / đổi tay
+					}
+					BlockState current = level.getBlockState(pos);
+					if (sameTree(state, current) && player.gameMode.destroyBlock(pos)) {
+						felled.add(pos);
+						removed.put(pos, current);
+						area[0] = area[0].minmax(new AABB(pos));
+					}
 				}
-				if (!canFell(held)) {
-					break; // rìu vừa gãy / đổi tay
+				if (config.breakLeaves) {
+					area[0] = area[0].minmax(clearLeaves(level, felled, player, removed));
 				}
-				BlockState current = level.getBlockState(pos);
-				if (!sameTree(state, current)) {
-					continue;
-				}
-				if (player.gameMode.destroyBlock(pos)) {
-					felled.add(pos);
-					removed.put(pos, current);
-					area = area.minmax(new AABB(pos));
-				}
-			}
-			if (config.breakLeaves) {
-				area = area.minmax(clearLeaves(level, felled, player, removed));
-			}
+			});
 		} finally {
 			busy = false;
 		}
-		if (TreeFall.animate(level, origin, removed, player.position(), config.gatherDrops ? player : null, area.inflate(1.0))) {
+		if (TreeFall.animate(level, origin, removed, player.position(), config.gatherDrops ? player : null, area[0].inflate(1.0))) {
 			return; // đồ rơi hiện ra lúc cây chạm đất
 		}
 		if (config.gatherDrops) {
-			gather(level, player.position(), area.inflate(1.0));
+			gather(level, player.position(), area[0].inflate(1.0));
 		}
-	}
-
-	// Chỉ để ghi log khi dò lỗi: số Lá tự nhiên quanh thân (bỏ qua minLeaves).
-	static int countLeaves(ServerLevel level, BlockPos origin, BlockState state) {
-		int n = 0;
-		for (BlockPos p : BlockPos.betweenClosed(origin.offset(-3, 0, -3), origin.offset(3, 12, 3))) {
-			if (isNaturalLeaves(level.getBlockState(p))) {
-				n++;
-			}
-		}
-		return n;
 	}
 
 	// Cầm thứ này thì đổ cả cây: rìu, tay không (bareHands), hoặc gì cũng được nếu tắt requireAxe.
@@ -268,17 +246,20 @@ public final class TreeFeller {
 				}
 			}
 		}
-		// 3. Phần còn lại rụng.
+		// 3. Phần còn lại rụng (gộp đồ rơi, bớt hạt: FellBatch; đang trong lượt hạ cây thì dùng chung lượt đó).
+		List<BlockPos> falling = leaves.stream().filter(pos -> !held.contains(pos.asLong())).toList();
 		AABB area = new AABB(leaves.get(0));
-		for (BlockPos pos : leaves) {
-			if (!held.contains(pos.asLong())) {
+		for (BlockPos pos : falling) {
+			area = area.minmax(new AABB(pos));
+		}
+		FellBatch.run(level, Vec3.atCenterOf(leaves.get(0)), () -> {
+			for (BlockPos pos : falling) {
 				if (removed != null) {
 					removed.put(pos, level.getBlockState(pos));
 				}
 				level.destroyBlock(pos, true, breaker);
-				area = area.minmax(new AABB(pos));
 			}
-		}
+		});
 		return area;
 	}
 

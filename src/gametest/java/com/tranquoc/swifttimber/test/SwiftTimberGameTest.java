@@ -113,4 +113,44 @@ public class SwiftTimberGameTest {
             helper.succeed();
         });
     }
+
+	// Cây to (thân 12 khúc, tán 9x9x7): đổ xong chỉ thêm ít thực thể, đủ gỗ, không còn lá.
+	@GameTest(maxTicks = 120)
+	public void bigTreeFallsLightly(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos base = helper.absolutePos(new BlockPos(4, 40, 4)); // trên cao, khỏi chạm cây của bài thử bên cạnh
+		for (BlockPos pos : BlockPos.betweenClosed(base.offset(-4, 6, -4), base.offset(4, 12, 4))) {
+			level.setBlock(pos, LEAVES, 2);
+		}
+		for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -1, -3), base.offset(3, -1, 3))) {
+			level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+		}
+		for (int y = 0; y < 12; y++) {
+			level.setBlock(base.above(y), Blocks.OAK_LOG.defaultBlockState(), 2);
+		}
+		var player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+		player.setPos(base.getX() - 1.5, base.getY(), base.getZ() + 0.5);
+		player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_AXE));
+		com.tranquoc.swifttimber.SwiftTimberConfig.get().inCreative = true; // người chơi giả của game luôn báo là Sáng tạo
+		var area = new net.minecraft.world.phys.AABB(base).inflate(20.0);
+		// chỉ đếm Block Display của cây này (đặt ở gốc cây), không đếm của bài thử bên cạnh
+		var root = new net.minecraft.world.phys.AABB(base).inflate(1.5);
+		player.gameMode.destroyBlock(base);
+		int displays = level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, root, com.tranquoc.swifttimber.TreeFall::isFallDisplay).size();
+		System.out.println("[timber-bench] displays " + displays);
+		helper.assertTrue(displays > 100 && displays <= 180, "Animated blocks stay under the limit: " + displays);
+		helper.assertTrue(BlockPos.betweenClosedStream(base.offset(-4, 0, -4), base.offset(4, 12, 4))
+				.filter(p -> Math.abs(p.getX() - base.getX()) + Math.abs(p.getZ() - base.getZ()) <= 6) // góc tán xa thân quá 6 khối: để game tự rụng
+				.allMatch(p -> level.getBlockState(p).isAir()), "Whole tree gone");
+		helper.runAfterDelay(60, () -> {
+			var items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area);
+			int logs = items.stream().filter(e -> e.getItem().is(net.minecraft.world.item.Items.OAK_LOG)).mapToInt(e -> e.getItem().getCount()).sum();
+			System.out.println("[timber-bench] item entities " + items.size() + " logs " + logs);
+			helper.assertTrue(logs == 12, "All 12 logs, got " + logs);
+			helper.assertTrue(items.size() <= 6, "Few item entities: " + items.size());
+			helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, root, com.tranquoc.swifttimber.TreeFall::isFallDisplay).isEmpty(), "Displays cleaned up");
+			helper.succeed();
+		});
+	}
 }
