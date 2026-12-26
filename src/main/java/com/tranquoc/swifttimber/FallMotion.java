@@ -12,14 +12,14 @@ public final class FallMotion {
 		return duration + BOUNCE + SHRINK;
 	}
 
-	// Gãy chậm rồi đổ nhanh dần, chạm đất ở 90° thì nảy lên chừng 3° rồi nằm yên.
+	// Nghiêng ngay từ khung hình đầu (không đứng im sau khi gỗ vỡ) rồi đổ nhanh dần, chạm đất ở 90° thì nảy lên chừng 3° rồi nằm yên.
 	public static float angle(float age, int duration) {
 		if (age >= duration) {
 			float b = Math.min(1.0F, (age - duration) / BOUNCE);
 			return FLAT - 0.07F * (float) Math.sin(Math.PI * b) * (1.0F - b);
 		}
 		float t = Math.max(0.0F, age / duration);
-		return FLAT * t * t * (0.4F + 0.6F * t);
+		return FLAT * t * (0.15F + t * (0.4F + 0.45F * t));
 	}
 
 	public static float size(float age, int duration) {

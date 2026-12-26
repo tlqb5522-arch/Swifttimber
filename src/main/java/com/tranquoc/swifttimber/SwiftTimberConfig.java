@@ -42,7 +42,7 @@ public class SwiftTimberConfig {
 	// riêng thân cành đã vượt mức này thì cây đổ tức thì, không có hoạt ảnh.
 	public int maxAnimatedBlocks = 180;
 	// Như trên, khi máy chơi tự vẽ (có cài mod): không tốn thực thể nên vẽ được nhiều hơn.
-	public int maxDrawnBlocks = 320;
+	public int maxDrawnBlocks = 700;
 	// Số khối đầu có hạt và tiếng vỡ lúc cây gãy; các khối sau vỡ lặng để không tụt khung hình.
 	public int breakEffects = 6;
 	// Chế độ Sáng tạo cũng đổ cả cây.
@@ -69,7 +69,10 @@ public class SwiftTimberConfig {
 				SwiftTimber.LOGGER.warn("Could not read {}, using defaults", file, e);
 			}
 		}
-		instance.configVersion = 2;
+		if (instance.configVersion < 3 && instance.maxDrawnBlocks == 320) {
+			instance.maxDrawnBlocks = 700; // mức cũ làm tán cây to thưa đi đột ngột lúc gãy
+		}
+		instance.configVersion = 3;
 		try (Writer writer = Files.newBufferedWriter(file)) {
 			GSON.toJson(instance, writer); // ghi lại để có đủ mục mới
 		} catch (IOException e) {
