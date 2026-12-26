@@ -41,6 +41,8 @@ public class SwiftTimberConfig {
 	// Số khối tối đa cùng ngã trong hoạt ảnh. Cây to hơn thì vẽ bớt lá (lá còn lại to lên cho tán vẫn dày);
 	// riêng thân cành đã vượt mức này thì cây đổ tức thì, không có hoạt ảnh.
 	public int maxAnimatedBlocks = 180;
+	// Như trên, khi máy chơi tự vẽ (có cài mod): không tốn thực thể nên vẽ được nhiều hơn.
+	public int maxDrawnBlocks = 320;
 	// Số khối đầu có hạt và tiếng vỡ lúc cây gãy; các khối sau vỡ lặng để không tụt khung hình.
 	public int breakEffects = 6;
 	// Chế độ Sáng tạo cũng đổ cả cây.
