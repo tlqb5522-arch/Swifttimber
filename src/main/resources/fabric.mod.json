@@ -8,7 +8,8 @@
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["com.tranquoc.swifttimber.SwiftTimber"]
+		"main": ["com.tranquoc.swifttimber.SwiftTimber"],
+		"client": ["com.tranquoc.swifttimber.client.FallingTrees"]
 	},
 	"mixins": ["swifttimber.mixins.json"],
 	"contact": {

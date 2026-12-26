@@ -153,4 +153,23 @@ public class SwiftTimberGameTest {
 			helper.succeed();
 		});
 	}
+
+	// Gói tin cây đổ đi và về y nguyên; chuyển động liền mạch, không nhảy góc giữa hai khung hình.
+	@GameTest
+	public void fallIsSmooth(GameTestHelper helper) {
+		var parts = java.util.List.of(new com.tranquoc.swifttimber.TreeFallPayload.Part(new BlockPos(3, 70, -5), LEAVES),
+				new com.tranquoc.swifttimber.TreeFallPayload.Part(new BlockPos(3, 71, -5), Blocks.OAK_LOG.defaultBlockState()));
+		var sent = new com.tranquoc.swifttimber.TreeFallPayload(new BlockPos(3, 69, -5), 0.6F, -0.8F, 28, 1.2F, parts);
+		var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), helper.getLevel().registryAccess());
+		com.tranquoc.swifttimber.TreeFallPayload.CODEC.encode(buf, sent);
+		helper.assertTrue(sent.equals(com.tranquoc.swifttimber.TreeFallPayload.CODEC.decode(buf)), "Payload survives the trip");
+		float last = 0.0F;
+		for (float t = 0.0F; t <= com.tranquoc.swifttimber.FallMotion.total(28); t += 0.1F) {
+			float a = com.tranquoc.swifttimber.FallMotion.angle(t, 28);
+			helper.assertTrue(Math.abs(a - last) < 0.02F, "Angle jumps at " + t + ": " + last + " -> " + a);
+			last = a;
+		}
+		helper.assertTrue(com.tranquoc.swifttimber.FallMotion.size(41.0F, 28) == 0.0F && com.tranquoc.swifttimber.FallMotion.size(28.0F, 28) == 1.0F, "Shrinks at the end");
+		helper.succeed();
+	}
 }
