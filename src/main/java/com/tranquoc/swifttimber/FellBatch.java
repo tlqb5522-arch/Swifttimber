@@ -25,11 +25,21 @@ public final class FellBatch {
 	}
 
 	public static void run(ServerLevel level, Vec3 at, Runnable work) {
+		run(level, at, work, 0);
+	}
+
+	// Như trên, nhưng không gửi hạt và tiếng vỡ nào.
+	static void runQuiet(ServerLevel level, Vec3 at, Runnable work) {
+		run(level, at, work, 1 << 20);
+	}
+
+	private static void run(ServerLevel level, Vec3 at, Runnable work, int effects) {
 		if (active != null || !level.getServer().isSameThread()) {
 			work.run(); // lồng nhau: lượt ngoài lo
 			return;
 		}
 		FellBatch batch = new FellBatch(level);
+		batch.effects = effects;
 		active = batch;
 		try {
 			work.run();
