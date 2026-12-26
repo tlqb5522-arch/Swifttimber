@@ -204,7 +204,7 @@ public final class FallingTrees implements ClientModInitializer {
 		// ---------- Tiếng và hạt ----------
 
 		private float pitch() { // cây càng to tiếng càng trầm
-			return Math.clamp(1.22F - height * 0.022F, 0.72F, 1.15F) * (0.95F + random.nextFloat() * 0.1F);
+			return Math.clamp(1.12F - height * 0.013F, 0.8F, 1.08F) * (0.97F + random.nextFloat() * 0.06F);
 		}
 
 		private Vec3 middle() {
@@ -216,7 +216,6 @@ public final class FallingTrees implements ClientModInitializer {
 		void crack() {
 			Vec3 stump = pivot.add(forward.scale(-0.5)).add(0.0, 0.9, 0.0);
 			FallEffects.sound(level, stump, "tree.crack", 1.6F, pitch());
-			FallEffects.sound(level, stump, "minecraft:block.wood.break", 1.0F, 0.6F);
 			for (int i = FallEffects.count(18); i > 0; i--) {
 				FallEffects.spawn(level, chipParticle, stump, FallEffects.burst(random, 0.22, 0.28), 20 + random.nextInt(20));
 			}
@@ -225,7 +224,7 @@ public final class FallingTrees implements ClientModInitializer {
 		private void effects() {
 			float angle = FallMotion.angle(age, duration);
 			if (age == 3) {
-				FallEffects.sound(level, pivot.add(0.0, 1.0, 0.0), "tree.creak", 1.1F, pitch());
+				FallEffects.sound(level, pivot.add(0.0, 1.0, 0.0), "tree.creak", 0.8F, pitch());
 			}
 			if (age == Math.max(2, duration - 32) && !leaves.isEmpty()) {
 				FallEffects.sound(level, middle(), "tree.whoosh", 1.0F, 1.0F);
@@ -241,7 +240,6 @@ public final class FallingTrees implements ClientModInitializer {
 				land(angle);
 			} else if (age == duration + FallMotion.SECOND_HIT) {
 				FallEffects.sound(level, middle(), "tree.rustle", 1.0F, 0.9F);
-				FallEffects.sound(level, middle(), "minecraft:block.wood.fall", 1.0F, 0.6F);
 				for (int i = FallEffects.count(16); i > 0; i--) {
 					shed(angle, FallEffects.burst(random, 0.12, 0.14));
 				}
@@ -261,12 +259,9 @@ public final class FallingTrees implements ClientModInitializer {
 			Vec3 middle = middle();
 			float pitch = pitch();
 			FallEffects.sound(level, middle, "tree.crash", 2.2F, pitch);
-			FallEffects.sound(level, middle, "minecraft:block.wood.break", 1.4F, 0.5F);
-			if (!leaves.isEmpty()) { // bản thu tiếng lá của game, vài lớp lệch nhau
+			if (!leaves.isEmpty()) { // ngọn cây ở xa gốc: lá xào xạc nghe từ phía đó
 				Vec3 crown = pivot.add(forward.scale(height * 0.85));
 				FallEffects.sound(level, crown, "tree.rustle", 1.4F, 0.85F);
-				FallEffects.sound(level, crown, "minecraft:block.grass.break", 1.2F, 0.6F);
-				FallEffects.sound(level, middle, "minecraft:block.grass.break", 1.0F, 0.8F);
 			}
 			for (int i = FallEffects.count(75); i > 0; i--) {
 				shed(angle, FallEffects.burst(random, 0.24, 0.26));
