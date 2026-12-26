@@ -20,10 +20,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 // Đổ cả cây trong một tick:
 //   1. tìm các khúc gỗ nối liền (26 hướng, cả chéo) cùng loại gỗ với khúc vừa chặt, từ độ cao khúc đó trở lên
@@ -67,6 +70,7 @@ public final class TreeFeller {
 		Map<BlockPos, BlockState> removed = new LinkedHashMap<>(); // cho hoạt ảnh: khối trước khi vỡ
 		busy = true;
 		AABB[] area = {new AABB(origin)};
+		LeafDrops later = new LeafDrops(level, player);
 		try {
 			FellBatch.run(level, Vec3.atCenterOf(origin), () -> {
 				for (BlockPos pos : tree) {
@@ -85,14 +89,19 @@ public final class TreeFeller {
 					}
 				}
 				if (config.breakLeaves) {
-					area[0] = area[0].minmax(clearLeaves(level, felled, player, removed));
+					area[0] = area[0].minmax(clearLeaves(level, felled, player, removed, later));
 				}
 			});
 		} finally {
 			busy = false;
 		}
-		if (TreeFall.animate(level, origin, removed, player.position(), config.gatherDrops ? player : null, area[0].inflate(1.0))) {
+		if (TreeFall.animate(level, origin, removed, player.position(), config.gatherDrops ? player : null, area[0].inflate(1.0), later)) {
 			return; // đồ rơi hiện ra lúc cây chạm đất
+		}
+		List<ItemStack> drops = new ArrayList<>(); // không có hoạt ảnh: trả đồ của lá ngay
+		later.roll(later.size(), drops);
+		for (ItemStack stack : drops) {
+			Block.popResource(level, origin, stack);
 		}
 		if (config.gatherDrops) {
 			gather(level, player.position(), area[0].inflate(1.0));
@@ -173,11 +182,12 @@ public final class TreeFeller {
 	// thì rụng ngay, rơi đồ như lá tự rụng. Lá của cây bên cạnh vẫn còn gỗ giữ nên ở lại.
 	// Trả về vùng có lá vừa rụng (để gom đồ).
 	public static AABB clearLeaves(ServerLevel level, Collection<BlockPos> felled, Entity breaker) {
-		return clearLeaves(level, felled, breaker, null);
+		return clearLeaves(level, felled, breaker, null, null);
 	}
 
 	// Như trên, ghi thêm lá đã rụng vào `removed` (vị trí → khối trước khi vỡ) để hoạt ảnh vẽ lại.
-	public static AABB clearLeaves(ServerLevel level, Collection<BlockPos> felled, Entity breaker, Map<BlockPos, BlockState> removed) {
+	public static AABB clearLeaves(ServerLevel level, Collection<BlockPos> felled, Entity breaker, @Nullable Map<BlockPos, BlockState> removed,
+			@Nullable LeafDrops later) {
 		// 1. Lá nối với các khúc vừa chặt, trong tầm 7 khối.
 		Long2IntOpenHashMap candidates = new Long2IntOpenHashMap();
 		LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
@@ -252,12 +262,33 @@ public final class TreeFeller {
 		for (BlockPos pos : falling) {
 			area = area.minmax(new AABB(pos));
 		}
+		LongOpenHashSet gone = new LongOpenHashSet();
+		for (BlockPos pos : falling) {
+			gone.add(pos.asLong());
+		}
+		LeafDrops drops = later != null ? later : new LeafDrops(level, breaker);
 		FellBatch.run(level, Vec3.atCenterOf(leaves.get(0)), () -> {
 			for (BlockPos pos : falling) {
+				BlockState state = level.getBlockState(pos);
 				if (removed != null) {
-					removed.put(pos, level.getBlockState(pos));
+					removed.put(pos, state);
 				}
-				level.destroyBlock(pos, true, breaker);
+				if (state.hasBlockEntity() || touchesOther(level, pos, gone)) {
+					// Lá mép tán, có khối khác dựa vào (Dây leo, Tuyết, quả treo...): phá như thường để khối đó biết mà rụng.
+					level.destroyBlock(pos, false, breaker);
+				} else {
+					// Lá chỉ kề lá cũng đang rụng hoặc không khí: xóa thẳng, khỏi báo cho hàng nghìn khối quanh nó.
+					level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+					level.setBlock(pos, state.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				}
+				drops.add(pos, state);
+			}
+			if (later == null) {
+				List<ItemStack> stacks = new ArrayList<>();
+				drops.roll(drops.size(), stacks);
+				for (ItemStack stack : stacks) {
+					Block.popResource(level, falling.get(0), stack);
+				}
 			}
 		});
 		return area;
@@ -274,5 +305,17 @@ public final class TreeFeller {
 			orb.setPos(to.x, to.y, to.z);
 			orb.setDeltaMovement(Vec3.ZERO);
 		}
+	}
+
+	// Quanh khối này còn khối nào không phải không khí và không rụng cùng lượt?
+	private static boolean touchesOther(ServerLevel level, BlockPos pos, LongOpenHashSet gone) {
+		BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+		for (Direction dir : Direction.values()) {
+			next.setWithOffset(pos, dir);
+			if (!gone.contains(next.asLong()) && !level.getBlockState(next).isAir()) {
+				return true;
+			}
+		}
+		return false;
 	}
 }
