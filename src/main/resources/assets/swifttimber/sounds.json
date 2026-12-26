@@ -1,0 +1,79 @@
+{
+	"tree.crack": {
+		"subtitle": "subtitles.swifttimber.tree.crack",
+		"sounds": [
+			{
+				"name": "swifttimber:tree/crack1",
+				"attenuation_distance": 40
+			},
+			{
+				"name": "swifttimber:tree/crack2",
+				"attenuation_distance": 40
+			},
+			{
+				"name": "swifttimber:tree/crack3",
+				"attenuation_distance": 40
+			}
+		]
+	},
+	"tree.creak": {
+		"subtitle": "subtitles.swifttimber.tree.creak",
+		"sounds": [
+			{
+				"name": "swifttimber:tree/creak1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "swifttimber:tree/creak2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"tree.whoosh": {
+		"subtitle": "subtitles.swifttimber.tree.whoosh",
+		"sounds": [
+			{
+				"name": "swifttimber:tree/whoosh1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "swifttimber:tree/whoosh2",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"tree.crash": {
+		"subtitle": "subtitles.swifttimber.tree.crash",
+		"sounds": [
+			{
+				"name": "swifttimber:tree/crash1",
+				"attenuation_distance": 64
+			},
+			{
+				"name": "swifttimber:tree/crash2",
+				"attenuation_distance": 64
+			},
+			{
+				"name": "swifttimber:tree/crash3",
+				"attenuation_distance": 64
+			}
+		]
+	},
+	"tree.rustle": {
+		"subtitle": "subtitles.swifttimber.tree.rustle",
+		"sounds": [
+			{
+				"name": "swifttimber:tree/rustle1",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "swifttimber:tree/rustle2",
+				"attenuation_distance": 32
+			},
+			{
+				"name": "swifttimber:tree/rustle3",
+				"attenuation_distance": 32
+			}
+		]
+	}
+}

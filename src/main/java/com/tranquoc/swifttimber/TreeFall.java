@@ -51,6 +51,7 @@ public final class TreeFall {
 	// Máy chơi xoay tới góc mới trong 3 tick, dài hơn nhịp gửi 1 tick: góc sau luôn tới trước khi xoay xong góc trước,
 	// nên không bị khựng giữa hai nhịp.
 	private static final int GLIDE = STEP + 1;
+	private static final int LEAVES_PER_TICK = 250; // số lá xóa mỗi tick khi máy chơi tự vẽ (tối đa 3 tick)
 	private static final int MAX_DUST = 14;     // số chỗ tung bụi khi chạm đất
 
 	private static final List<Fall> FALLS = new ArrayList<>();
@@ -149,9 +150,14 @@ public final class TreeFall {
 			dir = new Vec3(1.0, 0.0, 0.0);
 		}
 		dir = dir.normalize();
+		float height = 1.0F;
+		for (Map.Entry<BlockPos, BlockState> e : shown) {
+			height = Math.max(height, e.getKey().getY() - origin.getY() + 1.0F);
+		}
 		Vector3f axis = axis((float) dir.x, (float) dir.z);
 		Vec3 pivot = pivot(origin, (float) dir.x, (float) dir.z);
-		Fall fall = new Fall(level, pivot, axis, Math.max(10, config.animationTicks), dropTo);
+		Fall fall = new Fall(level, pivot, axis, FallMotion.duration(config.animationTicks, height), dropTo);
+		fall.drawn = drawn;
 		float reach = 1.0F;
 		for (Map.Entry<BlockPos, BlockState> e : shown) {
 			Vector3f offset = new Vector3f((float) (e.getKey().getX() - pivot.x), (float) (e.getKey().getY() - pivot.y),
@@ -180,6 +186,10 @@ public final class TreeFall {
 			return false;
 		}
 		fall.later = later;
+		if (later != null && !drawn) {
+			FellBatch.run(level, Vec3.atCenterOf(origin), () -> later.remove(later.standing())); // Block Display thay chỗ lá ngay
+		}
+		fall.removePerTick = later == null ? 0 : Math.max(LEAVES_PER_TICK, later.standing() / 3 + 1);
 		fall.rollPerTick = later == null ? 0 : later.size() / Math.max(1, fall.duration - 4) + 1;
 		if (drawn) {
 			TreeFallPayload payload = new TreeFallPayload(origin.immutable(), (float) dir.x, (float) dir.z, fall.duration, leafScale,
@@ -207,7 +217,9 @@ public final class TreeFall {
 		}
 		// Tiếng thân cây nứt: phát tiếng vỡ của chính khúc gỗ (sự kiện vỡ khối 2001), không gọi thẳng SoundEvents
 		// vì cách lấy âm thanh khối đổi giữa 26.3 và 26.4.
-		level.levelEvent(BREAK_EVENT, origin, Block.getId(trunkState(fall.states)));
+		if (!drawn) {
+			level.levelEvent(BREAK_EVENT, origin, Block.getId(trunkState(fall.states)));
+		}
 		return true;
 	}
 
@@ -262,8 +274,10 @@ public final class TreeFall {
 		final List<Float> scales = new ArrayList<>();
 		final Set<Entity> ids = new HashSet<>();
 		final List<ItemStack> items = new ArrayList<>();
+		boolean drawn;
 		@Nullable LeafDrops later;
 		int rollPerTick;
+		int removePerTick;
 		int xp;
 		int age;
 
@@ -278,8 +292,12 @@ public final class TreeFall {
 		// Trả về true khi xong.
 		boolean tick() {
 			age++;
-			if (later != null && age > 1) { // tick đầu để yên cho nhẹ
-				later.roll(rollPerTick, items);
+			if (later != null) {
+				if (later.standing() > 0) {
+					later.removeQuietly(removePerTick);
+				} else {
+					later.roll(rollPerTick, items);
+				}
 			}
 			if (age == duration) {
 				land(); // chạm đất: tiếng, bụi, đồ rơi hiện ra ngay
@@ -323,6 +341,7 @@ public final class TreeFall {
 		void land() {
 			landed = true;
 			if (later != null) {
+				later.removeQuietly(later.standing());
 				later.roll(later.size(), items);
 			}
 			Quaternionf rotation = new Quaternionf().rotateAxis(FallMotion.FLAT, axis);
@@ -333,7 +352,7 @@ public final class TreeFall {
 				Vector3f p = rotation.transform(new Vector3f(offsets.get(i)).add(0.5F, 0.5F, 0.5F));
 				Vec3 at = pivot.add(p.x, p.y, p.z);
 				sum = sum.add(at);
-				if (i % stride == 0 && dust < MAX_DUST) {
+				if (!drawn && i % stride == 0 && dust < MAX_DUST) {
 					level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, states.get(i)), at.x, at.y, at.z,
 							5, 0.3, 0.3, 0.3, 0.05);
 					dust++;
@@ -343,7 +362,9 @@ public final class TreeFall {
 			// Tiếng cây đổ: tiếng vỡ gỗ ở giữa thân (chạy được cả 26.3 lẫn 26.4).
 			int trunk = Block.getId(trunkState(states));
 			BlockPos mid = BlockPos.containing(middle);
-			level.levelEvent(BREAK_EVENT, mid, trunk);
+			if (!drawn) { // máy chơi tự vẽ thì tự lo tiếng và hạt
+				level.levelEvent(BREAK_EVENT, mid, trunk);
+			}
 
 			Vec3 drop = dropTo != null && dropTo.isAlive() && dropTo.level() == level ? dropTo.position() : middle;
 			for (ItemStack stack : items) {
