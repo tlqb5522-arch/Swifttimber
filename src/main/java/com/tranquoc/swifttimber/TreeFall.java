@@ -2,6 +2,7 @@ package com.tranquoc.swifttimber;
 
 import com.mojang.math.Transformation;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -10,11 +11,14 @@ import java.util.Set;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -31,8 +35,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-// Hoạt ảnh cây đổ, chỉ dùng thực thể có sẵn của game (Block Display) nên máy chơi không cần cài mod:
-//   - các khối thật đã chặt xong ngay (đồ rơi tạm cất lại), mỗi khúc gỗ / lá thay bằng một Block Display ở gốc cây;
+// Hoạt ảnh cây đổ. Các khối thật đã chặt xong ngay, đồ rơi tạm cất lại tới lúc cây chạm đất.
+// - Máy chơi có cài mod: gửi một gói TreeFallPayload, máy chơi tự vẽ từng khung hình (client/FallingTrees), không có thực thể.
+// - Có người ở gần không cài mod: dùng thực thể có sẵn của game (Block Display):
+//   - mỗi khúc gỗ / lá thay bằng một Block Display ở gốc cây;
 //   - cả cây xoay quanh mép gốc, ngã ra xa người chặt, chậm rồi nhanh dần như bị trọng lực kéo;
 //   - vài tick server gửi góc mới một lần, máy chơi tự làm mượt ở giữa (interpolation của Display);
 //   - chạm đất: bụi gỗ, tiếng gỗ đổ, đồ rơi và kinh nghiệm hiện ra; cây nảy nhẹ, thu nhỏ rồi mất.
@@ -44,8 +50,6 @@ public final class TreeFall {
 	// Máy chơi xoay tới góc mới trong 3 tick, dài hơn nhịp gửi 1 tick: góc sau luôn tới trước khi xoay xong góc trước,
 	// nên không bị khựng giữa hai nhịp.
 	private static final int GLIDE = STEP + 1;
-	private static final int BOUNCE = 8;        // chạm đất nảy nhẹ
-	private static final int SHRINK = 5;        // rồi thu nhỏ dần, không biến mất đột ngột
 	private static final int MAX_DUST = 14;     // số chỗ tung bụi khi chạm đất
 
 	private static final List<Fall> FALLS = new ArrayList<>();
@@ -110,10 +114,14 @@ public final class TreeFall {
 		}
 		// Lá nằm kín bên trong tán (đủ 6 mặt là khối khác của cây) không nhìn thấy: khỏi vẽ.
 		shown.removeIf(e -> e.getValue().is(BlockTags.LEAVES) && hidden(e.getKey(), blocks));
+		// Mọi người thấy được chỗ này đều có mod: để máy chơi vẽ, nhẹ hơn thực thể nên vẽ được nhiều khối hơn.
+		Collection<ServerPlayer> viewers = PlayerLookup.tracking(level, origin);
+		boolean drawn = !viewers.isEmpty() && viewers.stream().allMatch(p -> ServerPlayNetworking.canSend(p, TreeFallPayload.TYPE));
+		int limit = drawn ? Math.max(config.maxDrawnBlocks, config.maxAnimatedBlocks) : config.maxAnimatedBlocks;
 		float leafScale = 1.0F;
-		if (shown.size() > config.maxAnimatedBlocks) {
+		if (shown.size() > limit) {
 			List<Map.Entry<BlockPos, BlockState>> leaves = shown.stream().filter(e -> e.getValue().is(BlockTags.LEAVES)).toList();
-			int room = config.maxAnimatedBlocks - (shown.size() - leaves.size());
+			int room = limit - (shown.size() - leaves.size());
 			shown.removeIf(e -> e.getValue().is(BlockTags.LEAVES));
 			if (room < 0 || (shown.isEmpty() && room == 0)) {
 				return false;
@@ -134,34 +142,40 @@ public final class TreeFall {
 			dir = new Vec3(1.0, 0.0, 0.0);
 		}
 		dir = dir.normalize();
-		// Trục xoay nằm ngang, vuông góc hướng ngã; xoay dương thì ngọn đổ về phía dir.
-		Vector3f axis = new Vector3f(0.0F, 1.0F, 0.0F).cross(new Vector3f((float) dir.x, 0.0F, (float) dir.z)).normalize();
-		Vec3 pivot = center.add(dir.scale(0.5));
-
+		Vector3f axis = axis((float) dir.x, (float) dir.z);
+		Vec3 pivot = pivot(origin, (float) dir.x, (float) dir.z);
 		Fall fall = new Fall(level, pivot, axis, Math.max(10, config.animationTicks), dropTo);
 		float reach = 1.0F;
 		for (Map.Entry<BlockPos, BlockState> e : shown) {
-			Display.BlockDisplay display = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.COMMAND);
-			if (display == null) {
-				continue;
-			}
 			Vector3f offset = new Vector3f((float) (e.getKey().getX() - pivot.x), (float) (e.getKey().getY() - pivot.y),
 					(float) (e.getKey().getZ() - pivot.z));
 			reach = Math.max(reach, offset.length() + 1.0F);
+			float scale = e.getValue().is(BlockTags.LEAVES) ? leafScale : 1.0F;
+			fall.offsets.add(offset);
+			fall.states.add(e.getValue());
+			fall.scales.add(scale);
+			if (drawn) {
+				continue;
+			}
+			Display.BlockDisplay display = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.COMMAND);
+			if (display == null) {
+				return false;
+			}
 			display.setPos(pivot.x, pivot.y, pivot.z);
 			display.setBlockState(e.getValue());
-			float scale = e.getValue().is(BlockTags.LEAVES) ? leafScale : 1.0F;
 			display.setTransformation(transform(offset, new Quaternionf(), scale));
 			display.setTransformationInterpolationDuration(GLIDE);
 			display.setGlowColorOverride(MARK);
 			fall.displays.add(display);
-			fall.offsets.add(offset);
-			fall.states.add(e.getValue());
-			fall.scales.add(scale);
 			fall.ids.add(display);
 		}
-		if (fall.displays.isEmpty()) {
+		if (fall.offsets.isEmpty()) {
 			return false;
+		}
+		if (drawn) {
+			TreeFallPayload payload = new TreeFallPayload(origin.immutable(), (float) dir.x, (float) dir.z, fall.duration, leafScale,
+					shown.stream().map(e -> new TreeFallPayload.Part(e.getKey().immutable(), e.getValue())).toList());
+			viewers.forEach(p -> ServerPlayNetworking.send(p, payload));
 		}
 		// Ghi cây vào danh sách trước khi thả Block Display: sự kiện nạp thực thể chạy ngay lúc thả,
 		// chưa có trong danh sách thì bị coi là đồ sót lại và xóa mất.
@@ -186,6 +200,16 @@ public final class TreeFall {
 		// vì cách lấy âm thanh khối đổi giữa 26.3 và 26.4.
 		level.levelEvent(BREAK_EVENT, origin, Block.getId(trunkState(fall.states)));
 		return true;
+	}
+
+	// Trục xoay nằm ngang, vuông góc hướng ngã; xoay dương thì ngọn đổ về phía (x, z).
+	public static Vector3f axis(float x, float z) {
+		return new Vector3f(0.0F, 1.0F, 0.0F).cross(new Vector3f(x, 0.0F, z)).normalize();
+	}
+
+	// Cây xoay quanh mép gốc phía sẽ ngã xuống.
+	public static Vec3 pivot(BlockPos origin, float x, float z) {
+		return Vec3.atBottomCenterOf(origin).add(x * 0.5, 0.0, z * 0.5);
 	}
 
 	private static boolean hidden(BlockPos pos, Map<BlockPos, BlockState> blocks) {
@@ -246,28 +270,16 @@ public final class TreeFall {
 			if (age == duration) {
 				land(); // chạm đất: tiếng, bụi, đồ rơi hiện ra ngay
 			}
-			if (age >= duration + BOUNCE + SHRINK) {
+			if (age >= FallMotion.total(duration)) {
 				finish();
 				return true;
 			}
-			if (age == duration + BOUNCE) {
-				pose(HALF_TURN, 0.0F, SHRINK);
-			} else if (age % STEP == 0 && age < duration + BOUNCE) {
-				pose(angle(age + GLIDE), 1.0F, GLIDE); // gửi trước góc sắp tới, máy chơi xoay dần tới đó
+			if (age == duration + FallMotion.BOUNCE) {
+				pose(FallMotion.FLAT, 0.0F, FallMotion.SHRINK);
+			} else if (age % STEP == 0 && age < duration + FallMotion.BOUNCE) {
+				pose(FallMotion.angle(age + GLIDE, duration), 1.0F, GLIDE); // gửi trước góc sắp tới, máy chơi xoay dần tới đó
 			}
 			return false;
-		}
-
-		private static final float HALF_TURN = (float) (Math.PI / 2.0);
-
-		// Góc nghiêng theo thời gian: gãy chậm rồi đổ nhanh dần, chạm đất ở 90° thì nảy lên chừng 4° rồi nằm yên.
-		float angle(int ticks) {
-			if (ticks >= duration) {
-				float b = Math.min(1.0F, (ticks - duration) / (float) BOUNCE);
-				return HALF_TURN - 0.07F * (float) Math.sin(Math.PI * b) * (1.0F - b);
-			}
-			float t = ticks / (float) duration;
-			return HALF_TURN * t * t * (0.4F + 0.6F * t);
 		}
 
 		void pose(float angle, float size, int interpolation) {
@@ -296,11 +308,11 @@ public final class TreeFall {
 
 		void land() {
 			landed = true;
-			Quaternionf rotation = new Quaternionf().rotateAxis((float) (Math.PI / 2.0), axis);
+			Quaternionf rotation = new Quaternionf().rotateAxis(FallMotion.FLAT, axis);
 			Vec3 sum = Vec3.ZERO;
 			int dust = 0;
-			int stride = Math.max(1, displays.size() / MAX_DUST);
-			for (int i = 0; i < displays.size(); i++) {
+			int stride = Math.max(1, offsets.size() / MAX_DUST);
+			for (int i = 0; i < offsets.size(); i++) {
 				Vector3f p = rotation.transform(new Vector3f(offsets.get(i)).add(0.5F, 0.5F, 0.5F));
 				Vec3 at = pivot.add(p.x, p.y, p.z);
 				sum = sum.add(at);
@@ -310,7 +322,7 @@ public final class TreeFall {
 					dust++;
 				}
 			}
-			Vec3 middle = displays.isEmpty() ? pivot : sum.scale(1.0 / displays.size());
+			Vec3 middle = offsets.isEmpty() ? pivot : sum.scale(1.0 / offsets.size());
 			// Tiếng cây đổ: tiếng vỡ gỗ ở giữa thân (chạy được cả 26.3 lẫn 26.4).
 			int trunk = Block.getId(trunkState(states));
 			BlockPos mid = BlockPos.containing(middle);
