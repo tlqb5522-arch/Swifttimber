@@ -172,4 +172,22 @@ public class SwiftTimberGameTest {
 		helper.assertTrue(com.tranquoc.swifttimber.FallMotion.size(41.0F, 28) == 0.0F && com.tranquoc.swifttimber.FallMotion.size(28.0F, 28) == 1.0F, "Shrinks at the end");
 		helper.succeed();
 	}
+
+	// Lá trong tán được xóa thẳng (không báo khối bên cạnh), nhưng Dây leo bám ngoài tán vẫn phải rụng theo.
+	@GameTest
+	public void vinesFallWithTheCanopy(GameTestHelper helper) {
+		var level = helper.getLevel();
+		BlockPos base = helper.absolutePos(new BlockPos(4, 70, 4));
+		for (BlockPos pos : BlockPos.betweenClosed(base.offset(-1, 0, -1), base.offset(1, 2, 1))) {
+			level.setBlock(pos, LEAVES, 2);
+		}
+		BlockPos vine = base.offset(2, 1, 0);
+		level.setBlock(vine, Blocks.VINE.defaultBlockState().setValue(net.minecraft.world.level.block.VineBlock.WEST, true), 2);
+		com.tranquoc.swifttimber.TreeFeller.clearLeaves(level, java.util.List.of(base.below()), null);
+		helper.assertTrue(BlockPos.betweenClosedStream(base.offset(-1, 0, -1), base.offset(1, 2, 1)).allMatch(p -> level.getBlockState(p).isAir()), "Leaves gone");
+		helper.runAfterDelay(3, () -> {
+			helper.assertTrue(level.getBlockState(vine).isAir(), "Vine lost its support, got " + level.getBlockState(vine));
+			helper.succeed();
+		});
+	}
 }
