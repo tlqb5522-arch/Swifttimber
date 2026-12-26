@@ -34,6 +34,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 // Hoạt ảnh cây đổ. Các khối thật đã chặt xong ngay, đồ rơi tạm cất lại tới lúc cây chạm đất.
 // - Máy chơi có cài mod: gửi một gói TreeFallPayload, máy chơi tự vẽ từng khung hình (client/FallingTrees), không có thực thể.
@@ -102,6 +103,12 @@ public final class TreeFall {
 	// Trả về false nếu không làm hoạt ảnh (tắt, cây quá to...) — khi đó bên gọi tự gom đồ như thường.
 	public static boolean animate(ServerLevel level, BlockPos origin, Map<BlockPos, BlockState> blocks, Vec3 awayFrom,
 			Entity dropTo, AABB dropArea) {
+		return animate(level, origin, blocks, awayFrom, dropTo, dropArea, null);
+	}
+
+	// later: đồ rơi của lá chưa tính, tính dần trong lúc cây ngã.
+	static boolean animate(ServerLevel level, BlockPos origin, Map<BlockPos, BlockState> blocks, Vec3 awayFrom,
+			Entity dropTo, AABB dropArea, @Nullable LeafDrops later) {
 		SwiftTimberConfig config = SwiftTimberConfig.get();
 		if (!config.animation || blocks.isEmpty()) {
 			return false;
@@ -172,6 +179,8 @@ public final class TreeFall {
 		if (fall.offsets.isEmpty()) {
 			return false;
 		}
+		fall.later = later;
+		fall.rollPerTick = later == null ? 0 : later.size() / Math.max(1, fall.duration - 4) + 1;
 		if (drawn) {
 			TreeFallPayload payload = new TreeFallPayload(origin.immutable(), (float) dir.x, (float) dir.z, fall.duration, leafScale,
 					shown.stream().map(e -> new TreeFallPayload.Part(e.getKey().immutable(), e.getValue())).toList());
@@ -253,6 +262,8 @@ public final class TreeFall {
 		final List<Float> scales = new ArrayList<>();
 		final Set<Entity> ids = new HashSet<>();
 		final List<ItemStack> items = new ArrayList<>();
+		@Nullable LeafDrops later;
+		int rollPerTick;
 		int xp;
 		int age;
 
@@ -267,6 +278,9 @@ public final class TreeFall {
 		// Trả về true khi xong.
 		boolean tick() {
 			age++;
+			if (later != null && age > 1) { // tick đầu để yên cho nhẹ
+				later.roll(rollPerTick, items);
+			}
 			if (age == duration) {
 				land(); // chạm đất: tiếng, bụi, đồ rơi hiện ra ngay
 			}
@@ -308,6 +322,9 @@ public final class TreeFall {
 
 		void land() {
 			landed = true;
+			if (later != null) {
+				later.roll(later.size(), items);
+			}
 			Quaternionf rotation = new Quaternionf().rotateAxis(FallMotion.FLAT, axis);
 			Vec3 sum = Vec3.ZERO;
 			int dust = 0;

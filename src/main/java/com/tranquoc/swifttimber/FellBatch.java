@@ -57,7 +57,7 @@ public final class FellBatch {
 			return false;
 		}
 		if (entity.getClass() == ItemEntity.class) {
-			batch.add(((ItemEntity) entity).getItem().copy());
+			merge(batch.drops, ((ItemEntity) entity).getItem().copy());
 			return true;
 		}
 		if (entity.getClass() == ExperienceOrb.class) {
@@ -67,7 +67,7 @@ public final class FellBatch {
 		return false;
 	}
 
-	private void add(ItemStack stack) {
+	static void merge(List<ItemStack> drops, ItemStack stack) {
 		if (stack.isStackable()) {
 			for (ItemStack have : drops) {
 				int room = have.getMaxStackSize() - have.getCount();
