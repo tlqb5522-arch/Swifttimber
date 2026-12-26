@@ -32,10 +32,13 @@ public class SwiftTimberConfig {
 	public boolean gatherDrops = true;
 	// Dừng khi rìu chỉ còn chừng này độ bền (không làm gãy rìu).
 	public int keepDurability = 1;
-	// Hoạt ảnh cây ngã (dùng Block Display có sẵn của game, máy chơi không cần cài mod).
+	// Hoạt ảnh cây ngã.
 	public boolean animation = true;
-	// Thời gian cây ngã, tính bằng tick (20 tick = 1 giây).
-	public int animationTicks = 30;
+	// Thời gian ngã của cây cao cỡ 9 khối, tính bằng tick (20 tick = 1 giây); cây cao hơn đổ lâu hơn một chút.
+	public int animationTicks = 42;
+	// Độ to của tiếng cây đổ (0: tắt) và lượng hạt lá, mảnh gỗ (0: tắt, 2: gấp đôi). Chỉ có tác dụng trên máy chơi có cài mod.
+	public float fallSoundVolume = 1.0F;
+	public float fallParticles = 1.0F;
 	// Lá cũng ngã theo cây; tắt thì lá tan thành hạt ngay.
 	public boolean animateLeaves = true;
 	// Số khối tối đa cùng ngã trong hoạt ảnh. Cây to hơn thì vẽ bớt lá (lá còn lại to lên cho tán vẫn dày);
@@ -72,7 +75,10 @@ public class SwiftTimberConfig {
 		if (instance.configVersion < 3 && instance.maxDrawnBlocks == 320) {
 			instance.maxDrawnBlocks = 700; // mức cũ làm tán cây to thưa đi đột ngột lúc gãy
 		}
-		instance.configVersion = 3;
+		if (instance.configVersion < 4 && instance.animationTicks == 30) {
+			instance.animationTicks = 42; // mặc định cũ đổ hơi nhanh
+		}
+		instance.configVersion = 4;
 		try (Writer writer = Files.newBufferedWriter(file)) {
 			GSON.toJson(instance, writer); // ghi lại để có đủ mục mới
 		} catch (IOException e) {

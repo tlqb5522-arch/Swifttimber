@@ -102,7 +102,7 @@ public class SwiftTimberGameTest {
         helper.assertTrue(displays.size() == 4, "One display per block, got " + displays.size());
         helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area, e -> !e.isRemoved()).isEmpty(),
                 "Drops wait for the landing");
-        helper.runAfterDelay(50, () -> {
+        helper.runAfterDelay(75, () -> {
             helper.assertTrue(level.getEntitiesOfClass(net.minecraft.world.entity.Display.BlockDisplay.class, area.inflate(8.0),
                     com.tranquoc.swifttimber.TreeFall::isFallDisplay).isEmpty(), "Displays gone after landing");
             int logs = 0;
@@ -143,7 +143,7 @@ public class SwiftTimberGameTest {
 		helper.assertTrue(BlockPos.betweenClosedStream(base.offset(-4, 0, -4), base.offset(4, 12, 4))
 				.filter(p -> Math.abs(p.getX() - base.getX()) + Math.abs(p.getZ() - base.getZ()) <= 6) // góc tán xa thân quá 6 khối: để game tự rụng
 				.allMatch(p -> level.getBlockState(p).isAir()), "Whole tree gone");
-		helper.runAfterDelay(60, () -> {
+		helper.runAfterDelay(85, () -> {
 			var items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area);
 			int logs = items.stream().filter(e -> e.getItem().is(net.minecraft.world.item.Items.OAK_LOG)).mapToInt(e -> e.getItem().getCount()).sum();
 			System.out.println("[timber-bench] item entities " + items.size() + " logs " + logs);
@@ -169,7 +169,7 @@ public class SwiftTimberGameTest {
 			helper.assertTrue(Math.abs(a - last) < 0.02F, "Angle jumps at " + t + ": " + last + " -> " + a);
 			last = a;
 		}
-		helper.assertTrue(com.tranquoc.swifttimber.FallMotion.size(41.0F, 28) == 0.0F && com.tranquoc.swifttimber.FallMotion.size(28.0F, 28) == 1.0F, "Shrinks at the end");
+		helper.assertTrue(com.tranquoc.swifttimber.FallMotion.size(com.tranquoc.swifttimber.FallMotion.total(28), 28) == 0.0F && com.tranquoc.swifttimber.FallMotion.size(28.0F, 28) == 1.0F, "Shrinks at the end");
 		helper.succeed();
 	}
 

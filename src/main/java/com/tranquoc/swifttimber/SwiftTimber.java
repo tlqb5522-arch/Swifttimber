@@ -1,6 +1,7 @@
 package com.tranquoc.swifttimber;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +20,8 @@ public class SwiftTimber implements ModInitializer {
 		SwiftTimberConfig.load();
 		PayloadTypeRegistry.clientboundPlay().registerLarge(TreeFallPayload.TYPE, TreeFallPayload.CODEC, 1 << 20);
 		TreeFall.register();
+		// Tính nháp đồ rơi của lá khi mở thế giới: cây đầu tiên khỏi giật vì game mới nạp mã.
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> LeafDrops.rehearse(server.overworld()));
 		// Khúc đầu tiên người chơi tự chặt xong (game đã xử lý: đồ rơi, mòn rìu...) thì hạ phần còn lại của cây.
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {

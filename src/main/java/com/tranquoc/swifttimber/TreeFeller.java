@@ -20,9 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -98,11 +96,8 @@ public final class TreeFeller {
 		if (TreeFall.animate(level, origin, removed, player.position(), config.gatherDrops ? player : null, area[0].inflate(1.0), later)) {
 			return; // đồ rơi hiện ra lúc cây chạm đất
 		}
-		List<ItemStack> drops = new ArrayList<>(); // không có hoạt ảnh: trả đồ của lá ngay
-		later.roll(later.size(), drops);
-		for (ItemStack stack : drops) {
-			Block.popResource(level, origin, stack);
-		}
+		later.remove(later.standing()); // không có hoạt ảnh: lá rụng và trả đồ ngay
+		later.drop(origin);
 		if (config.gatherDrops) {
 			gather(level, player.position(), area[0].inflate(1.0));
 		}
@@ -262,35 +257,20 @@ public final class TreeFeller {
 		for (BlockPos pos : falling) {
 			area = area.minmax(new AABB(pos));
 		}
-		LongOpenHashSet gone = new LongOpenHashSet();
+		LeafDrops leavesOff = later != null ? later : new LeafDrops(level, breaker);
 		for (BlockPos pos : falling) {
-			gone.add(pos.asLong());
+			BlockState state = level.getBlockState(pos);
+			if (removed != null) {
+				removed.put(pos, state);
+			}
+			leavesOff.add(pos, state);
 		}
-		LeafDrops drops = later != null ? later : new LeafDrops(level, breaker);
-		FellBatch.run(level, Vec3.atCenterOf(leaves.get(0)), () -> {
-			for (BlockPos pos : falling) {
-				BlockState state = level.getBlockState(pos);
-				if (removed != null) {
-					removed.put(pos, state);
-				}
-				if (state.hasBlockEntity() || touchesOther(level, pos, gone)) {
-					// Lá mép tán, có khối khác dựa vào (Dây leo, Tuyết, quả treo...): phá như thường để khối đó biết mà rụng.
-					level.destroyBlock(pos, false, breaker);
-				} else {
-					// Lá chỉ kề lá cũng đang rụng hoặc không khí: xóa thẳng, khỏi báo cho hàng nghìn khối quanh nó.
-					level.levelEvent(null, LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
-					level.setBlock(pos, state.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-				}
-				drops.add(pos, state);
-			}
-			if (later == null) {
-				List<ItemStack> stacks = new ArrayList<>();
-				drops.roll(drops.size(), stacks);
-				for (ItemStack stack : stacks) {
-					Block.popResource(level, falling.get(0), stack);
-				}
-			}
-		});
+		if (later == null) {
+			FellBatch.run(level, Vec3.atCenterOf(leaves.get(0)), () -> {
+				leavesOff.remove(leavesOff.standing());
+				leavesOff.drop(falling.isEmpty() ? leaves.get(0) : falling.get(0));
+			});
+		}
 		return area;
 	}
 
@@ -305,17 +285,5 @@ public final class TreeFeller {
 			orb.setPos(to.x, to.y, to.z);
 			orb.setDeltaMovement(Vec3.ZERO);
 		}
-	}
-
-	// Quanh khối này còn khối nào không phải không khí và không rụng cùng lượt?
-	private static boolean touchesOther(ServerLevel level, BlockPos pos, LongOpenHashSet gone) {
-		BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
-		for (Direction dir : Direction.values()) {
-			next.setWithOffset(pos, dir);
-			if (!gone.contains(next.asLong()) && !level.getBlockState(next).isAir()) {
-				return true;
-			}
-		}
-		return false;
 	}
 }
