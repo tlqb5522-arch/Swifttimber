@@ -41,6 +41,23 @@ public class SwiftTimberGameTest {
     }
 
     @GameTest
+    public void creakingHeartFallsWithItsTree(GameTestHelper helper) {
+        var heart = Blocks.CREAKING_HEART.defaultBlockState();
+        var natural = heart.setValue(net.minecraft.world.level.block.CreakingHeartBlock.NATURAL, true);
+        for (int y = 1; y <= 5; y++) {
+            helper.setBlock(2, y, 2, Blocks.PALE_OAK_LOG);
+            helper.setBlock(1, y, 2, Blocks.PALE_OAK_LEAVES.defaultBlockState());
+        }
+        helper.setBlock(2, 3, 2, natural);
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 1, 2));
+        List<BlockPos> tree = TreeFeller.findTree(helper.getLevel(), origin, Blocks.PALE_OAK_LOG.defaultBlockState(), 255, 4);
+        helper.assertTrue(tree.size() == 4 && tree.contains(helper.absolutePos(new BlockPos(2, 3, 2))), "Logs and heart, got " + tree);
+        helper.assertTrue(!TreeFeller.sameTree(Blocks.PALE_OAK_LOG.defaultBlockState(), heart.setValue(net.minecraft.world.level.block.CreakingHeartBlock.NATURAL, false)), "Placed heart stays");
+        helper.assertTrue(!TreeFeller.sameTree(Blocks.OAK_LOG.defaultBlockState(), natural), "Another tree's heart stays");
+        helper.succeed();
+    }
+
+    @GameTest
     public void logBuildingIsNotATree(GameTestHelper helper) {
         for (int y = 1; y <= 4; y++) {
             helper.setBlock(1, y, 1, Blocks.OAK_LOG);

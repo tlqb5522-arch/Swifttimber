@@ -18,6 +18,7 @@ public class SwiftTimber implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		SwiftTimberConfig.load();
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> SwiftTimberConfig.load()); // vào lại thế giới là đọc lại cấu hình
 		PayloadTypeRegistry.clientboundPlay().registerLarge(TreeFallPayload.TYPE, TreeFallPayload.CODEC, 1 << 20);
 		TreeFall.register();
 		// Tính nháp đồ rơi của lá khi mở thế giới: cây đầu tiên khỏi giật vì game mới nạp mã.

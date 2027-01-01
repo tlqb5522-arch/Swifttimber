@@ -20,6 +20,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CreakingHeartBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -115,7 +117,11 @@ public final class TreeFeller {
 	}
 
 	// Cùng loại gỗ: cùng khối, hoặc cùng tên gỗ (Gỗ sồi, Khúc gỗ sồi, bản đã tước vỏ... đều là "oak").
+	// Trái tim Quái cọt kẹt mọc sẵn trong thân cây sồi nhợt cũng là một khúc của cây; trái tim do người chơi đặt thì không.
 	public static boolean sameTree(BlockState origin, BlockState other) {
+		if (other.is(Blocks.CREAKING_HEART)) {
+			return other.getValue(CreakingHeartBlock.NATURAL) && woodType(origin).equals("minecraft:pale_oak");
+		}
 		if (!isLog(other)) {
 			return false;
 		}
