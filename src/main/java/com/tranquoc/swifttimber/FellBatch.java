@@ -96,7 +96,7 @@ public final class FellBatch {
 		}
 	}
 
-	// Mixin gọi: hạt + tiếng vỡ khối (mã 2001). Trả về true nếu đã đủ, khỏi gửi.
+	// Mixin gọi: hạt + tiếng vỡ khối (mã 2001, hoặc 2014 nếu chỉ có hạt). Trả về true nếu đã đủ, khỏi gửi.
 	public static boolean muteBreakEffect(ServerLevel level) {
 		FellBatch batch = active;
 		return batch != null && batch.level == level && batch.effects++ >= SwiftTimberConfig.get().breakEffects;

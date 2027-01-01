@@ -23,7 +23,8 @@ public abstract class ServerLevelMixin {
 
 	@Inject(method = "levelEvent(Lnet/minecraft/world/entity/Entity;ILnet/minecraft/core/BlockPos;I)V", at = @At("HEAD"), cancellable = true)
 	private void swifttimber$fewerBreakEffects(@Nullable Entity source, int type, BlockPos pos, int data, CallbackInfo ci) {
-		if (type == LevelEvent.PARTICLES_DESTROY_BLOCK && FellBatch.muteBreakEffect((ServerLevel) (Object) this)) {
+		// Game phá khối bằng mã có cả tiếng (2001); mã chỉ có hạt (2014) là mã khác.
+		if ((type == LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK || type == LevelEvent.PARTICLES_DESTROY_BLOCK) && FellBatch.muteBreakEffect((ServerLevel) (Object) this)) {
 			ci.cancel();
 		}
 	}
